@@ -1,0 +1,243 @@
+--// ACEZ TP EXECUTABLE
+(function()
+
+    if getgenv().ACEZ_TP_LOADED then return end
+    getgenv().ACEZ_TP_LOADED = true
+
+    local Players = game:GetService("Players")
+    local ProximityPromptService = game:GetService("ProximityPromptService")
+    local RunService = game:GetService("RunService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local LocalPlayer = Players.LocalPlayer
+
+    -- CoreGui support
+    local CoreGui
+    pcall(function()
+        CoreGui = gethui()
+    end)
+    if not CoreGui then
+        CoreGui = game:GetService("CoreGui")
+    end
+
+    -- CONFIG
+    local BRAINROT_PROMPT_NAME = "Steal"
+    local CARPET_NAME = "Magic Carpet"
+    local BOOST_SPEED = 30
+    local NORMAL_SPEED = 16
+
+    -- State
+    local savedCFrame = nil
+    local cooldown = false
+    local scriptCooldown = false
+    local speedEnabled = false
+    local noAnimEnabled = false
+    local allowFriendsEnabled = false
+    local animConnections = {}
+
+    -- Cleanup old UI
+    local oldUI = CoreGui:FindFirstChild("AcezTPUI")
+    if oldUI then oldUI:Destroy() end
+
+    -- UI
+    local AcezTPUI = Instance.new("ScreenGui")
+    AcezTPUI.Name = "AcezTPUI"
+    AcezTPUI.ResetOnSpawn = false
+    AcezTPUI.Parent = CoreGui
+
+    local Frame = Instance.new("Frame", AcezTPUI)
+    Frame.Size = UDim2.new(0,260,0,270)
+    Frame.Position = UDim2.new(0.5,-130,0.5,-135)
+    Frame.BackgroundColor3 = Color3.fromRGB(10,12,18) -- blue/black
+    Frame.BorderSizePixel = 0
+    Frame.Active = true
+    Frame.Draggable = true
+    Instance.new("UICorner", Frame).CornerRadius = UDim.new(0,14)
+
+    local UIStroke = Instance.new("UIStroke", Frame)
+    UIStroke.Color = Color3.fromRGB(0,120,255) -- blue accent
+    UIStroke.Thickness = 1.5
+    UIStroke.Transparency = 0.15
+
+    local Title = Instance.new("TextLabel", Frame)
+    Title.Size = UDim2.new(1,0,0,32)
+    Title.BackgroundTransparency = 1
+    Title.Text = "ASTRO HUB"
+    Title.Font = Enum.Font.GothamBold
+    Title.TextSize = 16
+    Title.TextColor3 = Color3.fromRGB(0,140,255) -- blue
+
+    local function makeButton(text, y)
+        local b = Instance.new("TextButton", Frame)
+        b.Size = UDim2.new(1,-30,0,34)
+        b.Position = UDim2.new(0,15,0,y)
+        b.Text = text
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 13
+        b.BackgroundColor3 = Color3.fromRGB(18,22,35) -- dark blue-black
+        b.TextColor3 = Color3.fromRGB(230,235,255)
+        b.BorderSizePixel = 0
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0,10)
+
+        local stroke = Instance.new("UIStroke", b)
+        stroke.Color = Color3.fromRGB(0,120,255)
+        stroke.Thickness = 1
+        stroke.Transparency = 0.35
+
+        -- hover effect
+        b.MouseEnter:Connect(function()
+            b.BackgroundColor3 = Color3.fromRGB(25,30,50)
+        end)
+        b.MouseLeave:Connect(function()
+            b.BackgroundColor3 = Color3.fromRGB(18,22,35)
+        end)
+
+        return b
+    end
+
+    local SaveBtn    = makeButton("Save TP", 38)
+    local ScriptBtn  = makeButton("No tool Desynce", 78)
+    local SpeedBtn   = makeButton("Speed: OFF", 118)
+    local NoAnimBtn  = makeButton("No Anim: OFF", 158)
+    local FriendsBtn = makeButton("Friends: OFF", 198)
+
+    local function getHumanoid()
+        local char = LocalPlayer.Character
+        return char and char:FindFirstChildOfClass("Humanoid")
+    end
+
+    local function getHRP()
+        local char = LocalPlayer.Character
+        return char and char:FindFirstChild("HumanoidRootPart")
+    end
+
+    local function forceEquipCarpet()
+        local char = LocalPlayer.Character
+        local backpack = LocalPlayer:FindFirstChild("Backpack")
+        if not char or not backpack then return end
+        local tool = backpack:FindFirstChild(CARPET_NAME)
+        if tool then tool.Parent = char end
+    end
+
+    local function disableAnimations()
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        local animator = hum:FindFirstChildOfClass("Animator")
+        if animator then
+            for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                track:Stop()
+            end
+        end
+
+        animConnections[#animConnections+1] =
+            hum.AnimationPlayed:Connect(function(track)
+                track:Stop()
+            end)
+    end
+
+    local function enableAnimations()
+        for _, c in ipairs(animConnections) do
+            if c then c:Disconnect() end
+        end
+        animConnections = {}
+    end
+
+    SaveBtn.MouseButton1Click:Connect(function()
+        local hrp = getHRP()
+        if hrp then
+            savedCFrame = hrp.CFrame
+            SaveBtn.Text = "Saved ✔"
+            task.delay(1, function()
+                SaveBtn.Text = "Save TP"
+            end)
+        end
+    end)
+
+    ScriptBtn.MouseButton1Click:Connect(function()
+        if scriptCooldown then return end
+        scriptCooldown = true
+        ScriptBtn.Text = "Loaded ✔"
+
+        pcall(function()
+            loadstring(game:HttpGet(
+                "https://monlua-protector.vercel.app/raw/5664e2c216eecd7705c54948cb6f8f64"
+            ))()
+        end)
+
+        task.delay(1.5, function()
+            ScriptBtn.Text = "No tool Desynce"
+            scriptCooldown = false
+        end)
+    end)
+
+    SpeedBtn.MouseButton1Click:Connect(function()
+        speedEnabled = not speedEnabled
+        SpeedBtn.Text = speedEnabled and "Speed: ON" or "Speed: OFF"
+        local hum = getHumanoid()
+        if hum then
+            hum.WalkSpeed = speedEnabled and BOOST_SPEED or NORMAL_SPEED
+        end
+    end)
+
+    NoAnimBtn.MouseButton1Click:Connect(function()
+        noAnimEnabled = not noAnimEnabled
+        NoAnimBtn.Text = noAnimEnabled and "No Anim: ON" or "No Anim: OFF"
+        if noAnimEnabled then
+            disableAnimations()
+        else
+            enableAnimations()
+        end
+    end)
+
+    FriendsBtn.MouseButton1Click:Connect(function()
+        allowFriendsEnabled = not allowFriendsEnabled
+        FriendsBtn.Text = allowFriendsEnabled and "Friends: ON" or "Friends: OFF"
+
+        pcall(function()
+            ReplicatedStorage
+                :WaitForChild("Packages")
+                :WaitForChild("Net")
+                :WaitForChild("RE/PlotService/ToggleFriends")
+                :FireServer()
+        end)
+    end)
+
+    RunService.Heartbeat:Connect(function()
+        if speedEnabled then
+            local hum = getHumanoid()
+            if hum and hum.WalkSpeed ~= BOOST_SPEED then
+                hum.WalkSpeed = BOOST_SPEED
+            end
+        end
+    end)
+
+    LocalPlayer.CharacterAdded:Connect(function()
+        task.wait(0.2)
+        if speedEnabled then
+            getHumanoid().WalkSpeed = BOOST_SPEED
+        end
+        if noAnimEnabled then
+            disableAnimations()
+        end
+    end)
+
+    ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, player)
+        if player ~= LocalPlayer then return end
+        if not savedCFrame or cooldown then return end
+        if prompt.Name ~= BRAINROT_PROMPT_NAME
+        and prompt.ActionText ~= BRAINROT_PROMPT_NAME then return end
+
+        cooldown = true
+        forceEquipCarpet()
+
+        local hrp = getHRP()
+        if hrp then hrp.CFrame = savedCFrame end
+
+        task.delay(1.5, function()
+            cooldown = false
+        end)
+    end)
+
+end)()
